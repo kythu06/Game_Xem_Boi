@@ -961,9 +961,9 @@ export function TempleGameClient() {
               <div className="paper-body">
                 <ResultView type={activeFortuneType} data={computed} />
 
-                {status === "loading" && (
+                {(status === "loading" || (status === "streaming" && !text)) && (
                   <p className="paper-line">
-                    <em>Thầy đang xem dữ liệu và khai bút luận giải…</em>
+                    <em>Thầy đang khai bút luận giải…</em>
                   </p>
                 )}
 

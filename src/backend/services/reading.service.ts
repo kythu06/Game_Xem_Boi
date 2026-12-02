@@ -11,6 +11,7 @@ import { allowRequest } from "../lib/rate-limit";
 const jsonError = (error: string, status: number) => Response.json({ error }, { status });
 
 const VALID_TAROT_NAMES = new Set(DECK.map((c) => c.name));
+export const STREAM_ERROR_PREFIX = "__STREAM_ERROR__:";
 
 export async function createReadingStream(
   body: Partial<ReadingRequestDto> | null,
@@ -41,7 +42,6 @@ export async function createReadingStream(
       body.followUpContext?.tarotCards &&
       body.followUpContext.tarotCards.length > 0
     ) {
-      // Với câu hỏi nối tiếp Tarot (US-19), xác thực tên lá bài thuộc bộ 78 lá chuẩn để không xáo lại bộ mới.
       const validCards = body.followUpContext.tarotCards.filter((c) =>
         VALID_TAROT_NAMES.has(c.name),
       );
@@ -65,29 +65,29 @@ export async function createReadingStream(
     previousExcerpt: body.followUpContext?.previousExcerpt,
   });
 
-  const iter = streamGemini(BASE_SYSTEM_PROMPT, prompt);
-
-  let first: IteratorResult<string>;
-  try {
-    first = await iter.next();
-  } catch (e) {
-    // BR-22: không log nội dung câu hỏi nhạy cảm.
-    console.error("Gemini error:", e instanceof Error ? e.message : "unknown");
-    return jsonError("Hệ thống đang bận hoặc kết nối AI chưa sẵn sàng, bạn vui lòng thử lại sau ít phút.", 503);
-  }
-
+  // Trả response ngay với header x-computed để UI hiển thị lá số/quẻ tức thì (BR-05),
+  // không bắt người dùng chờ Gemini trước khi mở luồng stream.
   const enc = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
+      let hasChunk = false;
       try {
-        if (!first.done) controller.enqueue(enc.encode(first.value));
-        if (!first.done) {
-          for await (const text of iter) {
-            controller.enqueue(enc.encode(text));
-          }
+        for await (const text of streamGemini(BASE_SYSTEM_PROMPT, prompt)) {
+          hasChunk = true;
+          controller.enqueue(enc.encode(text));
         }
-      } catch {
-        controller.enqueue(enc.encode("\n\n(Kết nối bị gián đoạn, bạn có thể thử lại.)"));
+      } catch (e) {
+        // BR-22: không log nội dung câu hỏi nhạy cảm.
+        console.error("Gemini error:", e instanceof Error ? e.message : "unknown");
+        if (!hasChunk) {
+          controller.enqueue(
+            enc.encode(
+              `${STREAM_ERROR_PREFIX}Hệ thống AI đang bận hoặc chưa cấu hình GEMINI_API_KEY trên máy chủ. Bạn vẫn có thể xem bảng kết quả vừa tính ở trên và bấm Thử lại.`,
+            ),
+          );
+        } else {
+          controller.enqueue(enc.encode("\n\n(Kết nối bị gián đoạn, bạn có thể thử lại.)"));
+        }
       } finally {
         controller.close();
       }
@@ -97,7 +97,8 @@ export async function createReadingStream(
   return new Response(stream, {
     headers: {
       "content-type": "text/plain; charset=utf-8",
-      "cache-control": "no-store",
+      "cache-control": "no-cache, no-transform",
+      "x-accel-buffering": "no",
       "x-computed": encodeURIComponent(JSON.stringify(computed)),
     },
   });

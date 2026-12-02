@@ -5,6 +5,8 @@ import type { ReadingRequestDto } from "@/shared/types/api";
 
 export type StreamStatus = "idle" | "loading" | "streaming" | "done" | "error";
 
+const STREAM_ERROR_PREFIX = "__STREAM_ERROR__:";
+
 export function useReadingStream() {
   const [text, setText] = useState("");
   const [computed, setComputed] = useState<unknown>(null);
@@ -19,6 +21,10 @@ export function useReadingStream() {
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     lastPayloadRef.current = payload;
+
+    const timeoutId = window.setTimeout(() => {
+      ctrl.abort(new Error("CLIENT_TIMEOUT"));
+    }, 45_000);
 
     setText("");
     setComputed(null);
@@ -55,13 +61,33 @@ export function useReadingStream() {
         const { done, value } = await reader.read();
         if (done) break;
         acc += dec.decode(value, { stream: true });
+        if (acc.startsWith(STREAM_ERROR_PREFIX)) {
+          // Đọc hết thông báo lỗi nếu bị chia chunk
+          for (;;) {
+            const rest = await reader.read();
+            if (rest.done) break;
+            acc += dec.decode(rest.value, { stream: true });
+          }
+          setError(acc.slice(STREAM_ERROR_PREFIX.length).trim());
+          setStatus("error");
+          return;
+        }
+        if (acc.length < STREAM_ERROR_PREFIX.length && STREAM_ERROR_PREFIX.startsWith(acc)) {
+          continue;
+        }
         setText(acc);
       }
       setStatus("done");
     } catch (e) {
-      if ((e as Error).name === "AbortError") return;
+      if ((e as Error).name === "AbortError") {
+        setError("Kết nối quá thời gian chờ, bạn vui lòng bấm Thử lại nhé.");
+        setStatus("error");
+        return;
+      }
       setError((e as Error).message || "Có lỗi xảy ra, bạn thử lại nhé.");
       setStatus("error");
+    } finally {
+      window.clearTimeout(timeoutId);
     }
   }, []);
 

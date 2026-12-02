@@ -2,8 +2,15 @@ import { GoogleGenAI } from "@google/genai";
 import { getServerEnv } from "../lib/env";
 
 const MAX_RETRY = 2; // BR-17
-const REQUEST_TIMEOUT_MS = 25_000;
+const REQUEST_TIMEOUT_MS = 15_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function isNonRetryableError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (msg.includes("MISSING_GEMINI_API_KEY")) return true;
+  if (/\b(400|401|403|404)\b/.test(msg)) return true;
+  return false;
+}
 
 /** Stream text từ Gemini. Chỉ chạy phía server (BR-18). */
 export async function* streamGemini(system: string, prompt: string): AsyncGenerator<string> {
@@ -40,7 +47,7 @@ export async function* streamGemini(system: string, prompt: string): AsyncGenera
     } catch (e) {
       clearTimeout(timer);
       lastErr = e;
-      if (started) throw e;
+      if (started || isNonRetryableError(e)) throw e;
       await sleep(500 * (attempt + 1));
     }
   }
