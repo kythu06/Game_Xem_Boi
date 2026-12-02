@@ -1,0 +1,7 @@
+/Game
+/docs/fortune-app-mvp
+/docs/fortune-app-mvp.zip
+.env.local
+.env
+node_modules
+.next
