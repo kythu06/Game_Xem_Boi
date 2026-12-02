@@ -1,4 +1,6 @@
-# Báo Cáo Quá Trình Phát Triển — Fortune App
+# Báo Cáo Quá Trình Phát Triển — Fortune App (Chùa Linh 3D)
+
+> Xem thêm tài liệu Product Plan chuẩn hóa tại [docs/README.md](./README.md), [Product Plan & SRS](./product/product-plan-srs.md), [Architecture & Roadmap](./plans/architecture-roadmap.md) và [Bảng Nghiệm Thu QA](./qa/acceptance-checklist.md).
 
 ## 1. Tóm tắt quá trình thực hiện
 
