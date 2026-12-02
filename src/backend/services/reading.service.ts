@@ -1,6 +1,7 @@
 import { ALL_FORTUNE_TYPES, type FortuneType } from "@/shared/constants/fortune";
 import type { HealthResponseDto, ReadingRequestDto, TtsRequestDto } from "@/shared/types/api";
 import { streamGemini } from "../ai/gemini-client";
+import { synthesizeVietnameseSpeech } from "../ai/gemini-tts";
 import { checkQuestion } from "../ai/guardrails";
 import { buildPrompt } from "../ai/prompts";
 import { BASE_SYSTEM_PROMPT } from "../ai/prompts/base.system";
@@ -104,13 +105,29 @@ export async function createReadingStream(
   });
 }
 
-export async function synthesizeTts(_input: TtsRequestDto): Promise<Response> {
-  return Response.json(
-    {
-      error: "Server Gemini TTS chưa bật; ứng dụng đang sử dụng Web Speech API trực tiếp trên trình duyệt.",
-    },
-    { status: 501 },
-  );
+export async function synthesizeTts(input: Partial<TtsRequestDto> | null): Promise<Response> {
+  const cleanText = input?.text?.trim();
+  if (!cleanText) {
+    return jsonError("Thiếu nội dung văn bản để đọc.", 400);
+  }
+
+  try {
+    const { buffer, mimeType } = await synthesizeVietnameseSpeech({
+      text: cleanText.slice(0, 800),
+      voice: input?.voice === "male" ? "male" : "female",
+      locale: input?.locale ?? "vi",
+    });
+
+    return new Response(new Uint8Array(buffer), {
+      headers: {
+        "content-type": mimeType,
+        "cache-control": "no-store",
+      },
+    });
+  } catch (e) {
+    console.error("Gemini TTS error:", e instanceof Error ? e.message : "unknown");
+    return jsonError("Không thể tạo giọng đọc tiếng Việt lúc này.", 503);
+  }
 }
 
 export function getHealthStatus(): HealthResponseDto {

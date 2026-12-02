@@ -26,5 +26,5 @@
     }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules", "docs/fortune-app-mvp"]
+  "exclude": ["node_modules", "docs/fortune-app-mvp", "Game", "Game_Xem_Boi"]
 }

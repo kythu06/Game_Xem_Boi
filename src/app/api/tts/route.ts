@@ -2,11 +2,15 @@ import { NextRequest } from "next/server";
 import { synthesizeTts } from "@/backend/services/reading.service";
 import type { TtsRequestDto } from "@/shared/types/api";
 
-// Thin Route Handler: proxy TTS sang backend service.
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 30;
+
+// Thin Route Handler: proxy TTS sang backend Gemini TTS service.
 export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => null)) as TtsRequestDto | null;
+  const body = (await req.json().catch(() => null)) as Partial<TtsRequestDto> | null;
   if (!body) {
-    return new Response("Invalid JSON payload", { status: 400 });
+    return Response.json({ error: "Yêu cầu không hợp lệ." }, { status: 400 });
   }
   return synthesizeTts(body);
 }

@@ -1018,7 +1018,6 @@ export function TempleGameClient() {
                                 onChange={(e) => speech.setVoiceId(e.target.value)}
                                 aria-label="Chọn giọng đọc"
                               >
-                                <option value="auto">Giọng mặc định</option>
                                 {speech.voices.map((v) => (
                                   <option key={v.id} value={v.id}>
                                     {v.label}
